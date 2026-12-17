@@ -11,6 +11,7 @@ from pathlib import Path
 
 import structlog
 from structlog.stdlib import BoundLogger
+from structlog.tracebacks import ExceptionDictTransformer
 
 
 
@@ -118,8 +119,11 @@ class DocumentIntelligenceLogger:
                     structlog.processors.StackInfoRenderer(),
 
                     # Convert exceptions into dictionaries
-                    structlog.processors.dict_tracebacks,
-
+                    structlog.stdlib.add_log_level,
+                    structlog.processors.ExceptionRenderer(
+                        ExceptionDictTransformer(show_locals=False)
+                    ),
+                    
                     # Convert event into JSON
                     structlog.processors.JSONRenderer(),
                 ],
