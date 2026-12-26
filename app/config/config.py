@@ -4,13 +4,15 @@ import os
 from dataclasses import dataclass, field, fields
 from math import isfinite
 from pathlib import Path
-from functools import lru_cache   
+from functools import lru_cache
 from dotenv import load_dotenv
  
 # Load the environment variables. Variables already set in the shell take priority.
 load_dotenv()
  
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
+ 
+EMBEDDING_PROVIDERS = ("google", "huggingface", "openai", "local")
  
  
 # Helper functions: a blank value counts as unset.
@@ -58,6 +60,7 @@ class Settings:
     openai_chat_model: str = "gpt-4.1-mini"
     groq_fallback_models: tuple[str, ...] = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
     google_embedding_model: str = "models/gemini-embedding-001"
+    openai_embedding_model: str = "text-embedding-3-small"
     huggingface_embedding_model: str = "BAAI/bge-small-en-v1.5"
     max_upload_mb: int = 15
     max_pages: int = 100
@@ -133,6 +136,7 @@ class Settings:
             groq_chat_model=_get_str("GROQ_CHAT_MODEL", cls.groq_chat_model),
             openai_chat_model=_get_str("OPENAI_CHAT_MODEL", cls.openai_chat_model),
             google_embedding_model=_get_str("GOOGLE_EMBEDDING_MODEL", cls.google_embedding_model),
+            openai_embedding_model=_get_str("OPENAI_EMBEDDING_MODEL", cls.openai_embedding_model),
             huggingface_embedding_model=_get_str(
                 "HUGGINGFACE_EMBEDDING_MODEL", cls.huggingface_embedding_model
             ),
@@ -157,8 +161,8 @@ class Settings:
             raise ValueError("LLM_PROVIDER must be google, groq or openai")
         if self.chat_provider not in ("google", "groq", "openai"):
             raise ValueError("CHAT_LLM_PROVIDER must be google, groq or openai")
-        if self.embedding_provider not in ("google", "huggingface"):
-            raise ValueError("EMBEDDING_PROVIDER must be google or huggingface")
+        if self.embedding_provider not in EMBEDDING_PROVIDERS:
+            raise ValueError("EMBEDDING_PROVIDER must be google, huggingface, openai or local")
         if self.vector_backend != "chroma":
             raise ValueError("VECTOR_BACKEND must be chroma")
         if "google" in (self.llm_provider, self.chat_provider, self.embedding_provider):
@@ -166,7 +170,8 @@ class Settings:
                 raise ValueError("GOOGLE_API_KEY required for google models")
         if "groq" in (self.llm_provider, self.chat_provider) and not self.groq_api_key:
             raise ValueError("GROQ_API_KEY required for Groq model")
-        if "openai" in (self.llm_provider, self.chat_provider) and not self.openai_api_key:
+        if "openai" in (self.llm_provider, self.chat_provider, self.embedding_provider) \
+                and not self.openai_api_key:
             raise ValueError("OPENAI_API_KEY required for OpenAI models")
         if self.embedding_provider == "huggingface" and not self.huggingface_token:
             raise ValueError("HF_TOKEN or HUGGINGFACEHUB_API_TOKEN required for Hugging Face inference")
@@ -207,7 +212,8 @@ class Settings:
         return self
  
  
-
 @lru_cache
 def get_settings() -> Settings:
+    """Returns the cached application settings."""
     return Settings.from_env()
+ 
